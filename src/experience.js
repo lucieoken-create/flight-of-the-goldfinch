@@ -471,6 +471,10 @@ function refreshLayout(position = requestedTime) {
   render(point);
 }
 
+// Lowest type scale a phone may use to keep a passage on screen. Below this the
+// quotations get too small to read comfortably, so the reading view takes over.
+const MIN_TEXT_FIT = .8;
+
 function textFitsStage() {
   // Measure the same composition even while the reading view hides the stage.
   stage.classList.add('is-measuring');
@@ -478,11 +482,25 @@ function textFitsStage() {
     const mobile = window.innerWidth <= 720;
     const elements = [...quoteElements.map(quote => quote.element),
       ...stage.querySelectorAll('.reflection-beat:not(.reflection-beat--invitation)')];
-    return elements.every(element => {
+    const fits = element => {
       const bounds = element.getBoundingClientRect();
       const needsPainting = mobile && ['q7', 'q3', 'reflection-introduction'].includes(element.id);
       const bottomSpace = needsPainting ? 84 + window.innerHeight * .025 : 12;
       return bounds.top >= 12 && bounds.bottom <= window.innerHeight - bottomSpace;
+    };
+    // On phones a long passage steps its type down a little at a time until it
+    // fits, so a few pixels of overflow on one quotation no longer drops the
+    // whole visit into the reading view.
+    return elements.every(element => {
+      element.style.removeProperty('--text-fit');
+      if (fits(element)) return true;
+      if (!mobile) return false;
+      for (let fit = .97; fit >= MIN_TEXT_FIT - .001; fit -= .03) {
+        element.style.setProperty('--text-fit', fit.toFixed(2));
+        if (fits(element)) return true;
+      }
+      element.style.removeProperty('--text-fit');
+      return false;
     });
   } finally {
     stage.classList.remove('is-measuring');
